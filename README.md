@@ -1,0 +1,52 @@
+# protein-fold-numopt
+
+Reconstructing the 3D structure of a protein from inter-residue distance information
+using numerical optimization, implemented from scratch.
+
+Modern predictors (AlphaFold, trRosetta) first predict distances between residues, then turn
+them into a potential and minimize it with quasi-Newton methods such as L-BFGS. This project
+studies that minimization stage: how different optimizers behave on it, where they fail,
+and how to fix it.
+
+Course project for Numerical Analysis Fundamentals, Ferdowsi University of Mashhad.
+
+## Pipeline
+
+1. Load Ca coordinates of small proteins from the PDB and build the distance map
+2. Corrupt it: noise, contact-only (< 8 A), missing entries
+3. Initialize coordinates with classical MDS
+4. Minimize the stress/energy with GD, CG, Newton, Gauss-Newton, LM, BFGS, L-BFGS
+5. Escape local minima: multi-start, simulated annealing, basin hopping
+6. Evaluate with RMSD (Kabsch), TM-score, GDT, lDDT
+7. Visualize the folding trajectory in an interactive dashboard (`web/`)
+
+## Layout
+
+```
+src/pfold/
+  data/       PDB parsing, distance maps, corruption models
+  geometry/   Kabsch alignment, classical MDS
+  energy/     stress, bonded terms, steric terms (value + gradient)
+  optim/      line search and optimizers
+  globalopt/  multi-start, annealing, basin hopping
+  viz/        plotting and trajectory export
+tests/        unit tests, gradient checks
+scripts/      fetch_pdb.py, run_experiment.py
+experiments/  experiment configs
+notebooks/    exploration
+web/          interactive dashboard
+docs/         roadmap, report
+```
+
+## Setup
+
+```
+python -m venv .venv && source .venv/bin/activate
+make install
+make test
+python scripts/fetch_pdb.py 1UBQ
+```
+
+## Status
+
+See [docs/roadmap.md](docs/roadmap.md).

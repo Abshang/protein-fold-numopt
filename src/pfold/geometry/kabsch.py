@@ -15,6 +15,10 @@ def rmsd(P, Q):
     return float(np.sqrt(np.mean(np.sum((A - Q) ** 2, axis=1))))
 
 
-def rmsd_mirror(P, Q):
+def best_chirality(P, Q):
     M = P * np.array([1.0, 1.0, -1.0])
-    return min(rmsd(P, Q), rmsd(M, Q))
+    return M if rmsd(M, Q) < rmsd(P, Q) else P
+
+
+def rmsd_mirror(P, Q):
+    return rmsd(best_chirality(P, Q), Q)

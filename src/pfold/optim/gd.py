@@ -12,9 +12,9 @@ class GD(Optimizer):
         tr = Tracker(self.snap)
         gn = np.linalg.norm(g)
         it = 0
-        while it < self.maxit:
+        while True:
             tr.log(it, x, f, gn, nfev)
-            if gn < self.tol:
+            if gn < self.tol or it >= self.maxit:
                 break
             a, f, g_new, k = backtrack(fun, x, f, g, -g)
             x = x - a * g

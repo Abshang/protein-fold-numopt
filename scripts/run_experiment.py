@@ -5,15 +5,15 @@ import numpy as np
 
 from pfold.data.corrupt import add_noise, contact_mask
 from pfold.data.pdb import dist_map, load_ca
-from pfold.energy.stress import stress
+from pfold.energy.stress import hess, resid, stress
 from pfold.geometry.complete import complete_sp
 from pfold.geometry.kabsch import align, rmsd, rmsd_mirror
 from pfold.geometry.mds import classical_mds
-from pfold.optim import BFGS, CG, GD, LBFGS
+from pfold.optim import BFGS, CG, GD, LBFGS, LM, GaussNewton, Newton
 from pfold.viz.export import export_traj
 from pfold.viz.plots import convergence
 
-OPTS = {"gd": GD, "cg": CG, "bfgs": BFGS, "lbfgs": LBFGS}
+OPTS = {"gd": GD, "cg": CG, "bfgs": BFGS, "lbfgs": LBFGS, "newton": Newton, "gn": GaussNewton, "lm": LM}
 FLIP = np.array([1.0, 1.0, -1.0])
 
 
@@ -36,6 +36,14 @@ def init(Dt, W, mode, rng):
     return classical_mds(S).ravel()
 
 
+def solve(opt, Dt, W, x0):
+    if opt.kind == "ls":
+        return opt.run(lambda x: resid(x, Dt, W), x0)
+    if opt.kind == "hess":
+        return opt.run(lambda x: stress(x, Dt, W), x0, lambda x: hess(x, Dt, W))
+    return opt.run(lambda x: stress(x, Dt, W), x0)
+
+
 def frames(xs, fin, X):
     P = fin.reshape(-1, 3)
     sg = FLIP if rmsd(P * FLIP, X) < rmsd(P, X) else 1.0
@@ -49,33 +57,32 @@ def main():
     ap.add_argument("--sigma", type=float, default=1.0)
     ap.add_argument("--cut", type=float, default=8.0)
     ap.add_argument("--init", default="mds", choices=["mds", "random"])
-    ap.add_argument("--opts", default="gd,cg,bfgs,lbfgs")
+    ap.add_argument("--opts", default="gd,cg,bfgs,lbfgs,newton,gn,lm")
     ap.add_argument("--maxit", type=int, default=2000)
     ap.add_argument("--tol", type=float, default=1e-6)
     ap.add_argument("--snap", type=int, default=5)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--iseed", type=int, default=None)
     ap.add_argument("--out", default="results")
     a = ap.parse_args()
 
     rng = np.random.default_rng(a.seed)
+    rng_i = np.random.default_rng(a.seed if a.iseed is None else a.iseed)
     X = load_ca(a.pdb)
     Dt, W = setup(X, a.scen, a.sigma, a.cut, rng)
-    x0 = init(Dt, W, a.init, rng)
+    x0 = init(Dt, W, a.init, rng_i)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     tag = f"{Path(a.pdb).stem}_{a.scen}_{a.init}"
 
-    def fun(x):
-        return stress(x, Dt, W)
-
     print(f"{tag}: n={len(X)} pairs={int(W.sum()) // 2} init rmsd={rmsd_mirror(x0.reshape(-1, 3), X):.2f}")
-    print(f"{'opt':8s}{'stress':>12s}{'gnorm':>12s}{'nit':>7s}{'nfev':>8s}{'rmsd':>8s}")
+    print(f"{'opt':8s}{'stress':>12s}{'gnorm':>12s}{'nit':>7s}{'nfev':>8s}{'time':>8s}{'rmsd':>8s}  status")
     res = {}
     for nm in a.opts.split(","):
-        r = OPTS[nm](maxit=a.maxit, tol=a.tol, snap=a.snap).run(fun, x0)
+        r = solve(OPTS[nm](maxit=a.maxit, tol=a.tol, snap=a.snap), Dt, W, x0)
         res[nm] = r
         e = rmsd_mirror(r.x.reshape(-1, 3), X)
-        print(f"{nm:8s}{r.f:12.4g}{r.gn:12.3g}{r.nit:7d}{r.nfev:8d}{e:8.2f}")
+        print(f"{nm:8s}{r.f:12.4g}{r.gn:12.3g}{r.nit:7d}{r.nfev:8d}{r.hist['t'][-1]:8.2f}{e:8.2f}  {r.status}")
         fr = frames(r.hist["xs"] + [r.x], r.x, X)
         export_traj(out / f"{tag}_{nm}.json", fr, r.hist["f"], X)
     convergence(res, out / f"{tag}.png")

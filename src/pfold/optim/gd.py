@@ -14,7 +14,8 @@ class GD(Optimizer):
         it = 0
         while True:
             tr.log(it, x, f, gn, nfev)
-            if gn < self.tol or it >= self.maxit:
+            st = self.stop(gn, it)
+            if st:
                 break
             a, f, g_new, k = backtrack(fun, x, f, g, -g)
             x = x - a * g
@@ -22,4 +23,4 @@ class GD(Optimizer):
             gn = np.linalg.norm(g)
             nfev += k
             it += 1
-        return Result(x, f, gn, it, nfev, tr.dump())
+        return Result(x, f, gn, it, nfev, tr.dump(), st)

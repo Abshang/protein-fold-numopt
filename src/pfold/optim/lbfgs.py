@@ -33,7 +33,8 @@ class LBFGS(Optimizer):
         it = 0
         while True:
             tr.log(it, x, f, gn, nfev)
-            if gn < self.tol or it >= self.maxit:
+            st = self.stop(gn, it)
+            if st:
                 break
             p = two_loop(g, S, Y, R) if S else -g
             if g @ p >= 0:
@@ -44,6 +45,7 @@ class LBFGS(Optimizer):
             it += 1
             if a <= 0.0 or fn >= f:
                 if not S:
+                    st = "stall"
                     break
                 S, Y, R = [], [], []
                 continue
@@ -60,4 +62,4 @@ class LBFGS(Optimizer):
                     S.pop(0)
                     Y.pop(0)
                     R.pop(0)
-        return Result(x, f, gn, it, nfev, tr.dump())
+        return Result(x, f, gn, it, nfev, tr.dump(), st)

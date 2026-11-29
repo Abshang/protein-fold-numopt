@@ -22,7 +22,8 @@ class CG(Optimizer):
         it = 0
         while True:
             tr.log(it, x, f, gn, nfev)
-            if gn < self.tol or it >= self.maxit:
+            st = self.stop(gn, it)
+            if st:
                 break
             if (it and it % n == 0) or g @ p >= 0:
                 p, new = -g, True
@@ -33,6 +34,7 @@ class CG(Optimizer):
             it += 1
             if a <= 0.0 or fn >= f:
                 if new:
+                    st = "stall"
                     break
                 p, new = -g, True
                 continue
@@ -46,4 +48,4 @@ class CG(Optimizer):
             f, g = fn, g_new
             gn = np.linalg.norm(g)
             new = False
-        return Result(x, f, gn, it, nfev, tr.dump())
+        return Result(x, f, gn, it, nfev, tr.dump(), st)

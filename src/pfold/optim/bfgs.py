@@ -18,7 +18,8 @@ class BFGS(Optimizer):
         it = 0
         while True:
             tr.log(it, x, f, gn, nfev)
-            if gn < self.tol or it >= self.maxit:
+            st = self.stop(gn, it)
+            if st:
                 break
             p = -H @ g
             if g @ p >= 0:
@@ -29,6 +30,7 @@ class BFGS(Optimizer):
             it += 1
             if a <= 0.0 or fn >= f:
                 if fresh:
+                    st = "stall"
                     break
                 H, fresh = eye.copy(), True
                 continue
@@ -45,4 +47,4 @@ class BFGS(Optimizer):
                 r = 1.0 / sy
                 H = H - r * (np.outer(Hy, s) + np.outer(s, Hy))
                 H = H + (r * r * (y @ Hy) + r) * np.outer(s, s)
-        return Result(x, f, gn, it, nfev, tr.dump())
+        return Result(x, f, gn, it, nfev, tr.dump(), st)

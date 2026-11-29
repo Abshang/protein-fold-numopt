@@ -4,8 +4,9 @@
 - [x] P2 Initialization: classical MDS, shortest-path completion for partial maps, chirality-aware RMSD
 - [ ] P3 Optimizers
   - [x] GD (backtracking), CG (PR+ / FR), BFGS, L-BFGS, strong Wolfe line search
-  - [ ] Newton, Gauss-Newton, LM
-  - [ ] Benchmarks against scipy on real proteins
+  - [x] Newton (exact Hessian, Cholesky with shift), Gauss-Newton (SVD least squares), LM (gain-ratio damping)
+  - [x] Validated against scipy least_squares on a synthetic chain
+  - [ ] Benchmarks on real proteins, several seeds
 - [ ] P4 Physics: bond length, angle, torsion, steric repulsion terms (needed for contact-only maps)
 - [ ] P5 Global: multi-start, simulated annealing, basin hopping
 - [ ] P6 Evaluation: TM-score, GDT, lDDT on several proteins

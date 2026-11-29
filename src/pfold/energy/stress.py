@@ -55,3 +55,12 @@ def hess(x, D, W, hi=None):
     idx = np.arange(n)
     H[idx, :, idx, :] += M.sum(axis=1)
     return H.reshape(3 * n, 3 * n)
+
+
+def row(X, i, D, W, hi=None):
+    d = np.linalg.norm(X - X[i], axis=1)
+    d[i] = 1.0
+    t = D[i] if hi is None else np.clip(d, D[i], hi[i])
+    w = W[i] * 1.0
+    w[i] = 0.0
+    return float(w @ (d - t) ** 2)

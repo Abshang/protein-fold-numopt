@@ -60,6 +60,15 @@ Scenarios: `full`, `noise`, `contact` (true distances of contacts only), `binary
 plus backbone bounds: bond, virtual angle, excluded volume; `--flip` randomly corrupts contacts). Inits: `mds`, `random`.
 Outputs in `results/`: a convergence plot and one trajectory JSON per optimizer.
 
+Global optimization (many local minima, e.g. `contact` from random starts):
+
+```
+python scripts/run_global.py data/raw/1UBQ.pdb --scen contact --K 30
+```
+
+Compares multi-start L-BFGS, basin hopping and simulated annealing (+ L-BFGS polish).
+RMSD is always computed after fixing handedness with the sign of the signed volume.
+
 ## Status
 
 See [docs/roadmap.md](docs/roadmap.md).

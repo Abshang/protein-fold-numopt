@@ -10,7 +10,8 @@
 - [x] P4 Bounds: flat-bottom distance restraints (bond, virtual angle, excluded volume, binary contact map), handedness check
   - [ ] Check native-structure violations on real proteins and tune bounds
   - [ ] Optional: torsion potential
-- [ ] P5 Global: multi-start, simulated annealing, basin hopping
+- [x] P5 Global: multi-start, basin hopping, simulated annealing (Metropolis, single-residue moves), `scripts/run_global.py`
+  - [ ] Run on real proteins, several seeds, tune step / temperature
 - [ ] P6 Evaluation: TM-score, GDT, lDDT on several proteins
 - [ ] P7 Dashboard: 3D viewer for exported trajectories, convergence plots, noise sliders
 - [ ] P8 Report and presentation

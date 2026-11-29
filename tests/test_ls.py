@@ -86,3 +86,18 @@ def test_stress_recovery(name, helix):
         opt = GaussNewton(maxit=200, tol=1e-8) if name == "gn" else LM(maxit=200, tol=1e-8)
         res = opt.run(lambda x: resid(x, D, W), x0)
     assert rmsd_mirror(res.x.reshape(-1, 3), helix) < 0.05
+
+
+def test_lm_zero_damping(helix):
+    D, W, x = prob(helix)
+    res = LM(lam=0.0, maxit=100, tol=1e-8).run(lambda z: resid(z, D, W), x)
+    assert np.all(np.isfinite(res.x)) and res.f < stress(x, D, W)[0]
+
+
+def test_lm_binary_regression(helix):
+    from pfold.problem import init, make
+
+    p = make(helix, "binary", rng=np.random.default_rng(252), flip=0.03)
+    x0 = init(p, "mds", np.random.default_rng(1252))
+    res = LM(maxit=2000, tol=1e-6).run(p.res, x0)
+    assert np.all(np.isfinite(res.x)) and res.f <= p.fg(x0)[0]

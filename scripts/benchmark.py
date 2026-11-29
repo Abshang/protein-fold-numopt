@@ -39,7 +39,7 @@ def main():
     pdbs = a.pdbs or sorted(glob.glob("data/raw/*.pdb"))
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    runs = []
+    runs, fails = [], []
     for pdb in pdbs:
         X = load_ca(pdb)
         name = Path(pdb).stem
@@ -49,12 +49,18 @@ def main():
                 for sd in range(1 if det else a.seeds):
                     p = make(X, scen, rng=np.random.default_rng(sd), **kw)
                     x0 = init(p, ini, np.random.default_rng(1000 + sd))
-                    r = p.solve(OPTS[on](maxit=a.maxit, tol=a.tol), x0)
+                    try:
+                        r = p.solve(OPTS[on](maxit=a.maxit, tol=a.tol), x0)
+                    except np.linalg.LinAlgError as e:
+                        fails.append((name, cn, on, sd, repr(e)))
+                        continue
                     m = evaluate(r.x.reshape(-1, 3), X)
                     m.update(time=r.hist["t"][-1], nfev=r.nfev)
                     runs.append((name, cn, on, sd, r.f, r.status, m))
                 print(f"{name} {cn} {on} done", flush=True)
 
+    for f in fails:
+        print("FAILED", *f)
     with open(out / "benchmark_runs.csv", "w", newline="") as fh:
         w = csv.writer(fh)
         w.writerow(["protein", "config", "opt", "seed", "stress", "status", *KEYS])

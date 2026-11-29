@@ -3,12 +3,22 @@ import numpy as np
 from .base import Optimizer, Result, Tracker
 
 
+def damped(A, g, lam, eye):
+    while lam < 1e16:
+        try:
+            return np.linalg.solve(A + lam * eye, -g), lam
+        except np.linalg.LinAlgError:
+            lam *= 10.0
+    return None, lam
+
+
 class LM(Optimizer):
     kind = "ls"
 
-    def __init__(self, lam=1e-3, **kw):
+    def __init__(self, lam=1e-3, floor=1e-10, **kw):
         super().__init__(**kw)
         self.lam = lam
+        self.floor = floor
 
     def run(self, fun, x0):
         x = x0.copy()
@@ -28,9 +38,10 @@ class LM(Optimizer):
             st = self.stop(gn, it)
             if st:
                 break
-            p = np.linalg.solve(A + lam * eye, -Jr)
+            lam = max(lam, self.floor * A.diagonal().max())
+            p, lam = damped(A, Jr, lam, eye)
             it += 1
-            if np.linalg.norm(p) <= 1e-14 * (1.0 + np.linalg.norm(x)):
+            if p is None or np.linalg.norm(p) <= 1e-14 * (1.0 + np.linalg.norm(x)):
                 st = "stall"
                 break
             rn, Jn = fun(x + p)

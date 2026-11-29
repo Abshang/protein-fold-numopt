@@ -2,7 +2,7 @@ import numpy as np
 
 from pfold.data.pdb import dist_map
 from pfold.energy.stress import row
-from pfold.geometry.chirality import fix_hand, hand
+from pfold.geometry.chirality import fix_hand, hand_tor
 from pfold.globalopt import anneal, basin_hop, multistart
 from pfold.optim import LBFGS
 from pfold.problem import init, make
@@ -67,6 +67,6 @@ def test_anneal(helix):
 
 def test_fix_hand(helix):
     m = helix * np.array([1.0, 1.0, -1.0])
-    assert hand(fix_hand(m)) > 0
+    assert hand_tor(fix_hand(m)) > 0
     assert np.allclose(fix_hand(helix), helix)
     assert dist_map(fix_hand(m)).shape == (len(helix), len(helix))

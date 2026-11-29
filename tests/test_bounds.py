@@ -94,3 +94,10 @@ def test_binary_recovery(helix, seed):
     assert res.f < 1e-3
     assert backbone_bounds(len(helix))[2].shape == W.shape
     assert violations(res.x.reshape(-1, 3), lo, hi, W, 0.1) == 0
+
+
+def test_hand_tor(helix):
+    from pfold.geometry.chirality import hand_tor
+
+    assert hand_tor(helix) > 0
+    assert hand_tor(helix * np.array([1.0, 1.0, -1.0])) < 0

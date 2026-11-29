@@ -5,7 +5,7 @@ import numpy as np
 
 from pfold.data.pdb import load_ca
 from pfold.energy.bounds import violations
-from pfold.geometry.chirality import fix_hand, hand
+from pfold.geometry.chirality import fix_hand, hand_tor
 from pfold.geometry.kabsch import rmsd
 from pfold.metrics import evaluate
 from pfold.problem import OPTS, init, make
@@ -46,13 +46,13 @@ def main():
     print(f"{tag}: n={len(X)} pairs={int(p.W.sum()) // 2} init rmsd={err(x0, X):.2f}")
     if p.hi is not None:
         print(f"native: violations={violations(X, p.D, p.hi, p.W, 0.1)} stress={p.fg(X.ravel())[0]:.4g}")
-    print(f"native hand={'+' if hand(X) > 0 else '-'}")
+    print(f"native hand={'+' if hand_tor(X) >= 0 else '-'}")
     print(f"{'opt':8s}{'stress':>12s}{'gnorm':>12s}{'nit':>7s}{'nfev':>8s}{'time':>8s}{'rmsd':>8s}{'tm':>7s}{'lddt':>7s}  hand  status")
     res = {}
     for nm in a.opts.split(","):
         r = p.solve(OPTS[nm](maxit=a.maxit, tol=a.tol, snap=a.snap), x0)
         res[nm] = r
-        h = "+" if hand(r.x.reshape(-1, 3)) > 0 else "-"
+        h = "+" if hand_tor(r.x.reshape(-1, 3)) >= 0 else "-"
         m = evaluate(r.x.reshape(-1, 3), X)
         print(
             f"{nm:8s}{r.f:12.4g}{r.gn:12.3g}{r.nit:7d}{r.nfev:8d}{r.hist['t'][-1]:8.2f}"

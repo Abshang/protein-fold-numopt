@@ -12,7 +12,8 @@
   - [ ] Optional: torsion potential
 - [x] P5 Global: multi-start, basin hopping, simulated annealing (Metropolis, single-residue moves), `scripts/run_global.py`
   - [ ] Run on real proteins, several seeds, tune step / temperature
-- [ ] P6 Evaluation: TM-score, GDT, lDDT on several proteins
+- [x] P6 Evaluation: TM-score, GDT-TS, lDDT, `scripts/benchmark.py`
+  - [ ] Run the benchmark on the real proteins and keep `results/benchmark.md` for the report
 - [ ] P7 Dashboard: 3D viewer for exported trajectories, convergence plots, noise sliders
 - [ ] P8 Report and presentation
 

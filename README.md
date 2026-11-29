@@ -69,6 +69,18 @@ python scripts/run_global.py data/raw/1UBQ.pdb --scen contact --K 30
 Compares multi-start L-BFGS, basin hopping and simulated annealing (+ L-BFGS polish).
 RMSD is always computed after fixing handedness with the sign of the signed volume.
 
+## Benchmark
+
+```
+python scripts/benchmark.py --seeds 5
+```
+
+Runs every protein in `data/raw` over six configurations and two optimizers, and writes
+`results/benchmark.md` (mean ± std table) and `results/benchmark_runs.csv`.
+Metrics (all after fixing handedness): RMSD, TM-score, GDT-TS, lDDT (C-alpha, 15 A radius).
+TM-score and GDT-TS are searched over fragment-seeded superpositions, so they are lower bounds
+of the true maxima. lDDT is superposition-free and blind to mirror images.
+
 ## Status
 
 See [docs/roadmap.md](docs/roadmap.md).

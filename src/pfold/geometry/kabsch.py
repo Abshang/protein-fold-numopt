@@ -1,13 +1,19 @@
 import numpy as np
 
 
-def align(P, Q):
+def fit(P, Q):
     pc, qc = P.mean(0), Q.mean(0)
-    A, B = P - pc, Q - qc
-    U, _, Vt = np.linalg.svd(A.T @ B)
+    U, _, Vt = np.linalg.svd((P - pc).T @ (Q - qc))
     s = np.sign(np.linalg.det(U @ Vt))
-    R = U @ np.diag([1.0, 1.0, s]) @ Vt
-    return A @ R + qc
+    return U @ np.diag([1.0, 1.0, s]) @ Vt, pc, qc
+
+
+def apply(P, R, pc, qc):
+    return (P - pc) @ R + qc
+
+
+def align(P, Q):
+    return apply(P, *fit(P, Q))
 
 
 def rmsd(P, Q):

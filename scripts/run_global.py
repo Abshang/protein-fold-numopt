@@ -8,6 +8,7 @@ from pfold.data.pdb import load_ca
 from pfold.geometry.chirality import fix_hand
 from pfold.geometry.kabsch import rmsd
 from pfold.globalopt import anneal, basin_hop, multistart
+from pfold.metrics import evaluate
 from pfold.optim import LBFGS
 from pfold.problem import init, make
 from pfold.viz.export import aligned_frames, export_traj
@@ -26,6 +27,8 @@ def main():
     ap.add_argument("--cut", type=float, default=8.0)
     ap.add_argument("--flip", type=float, default=0.0)
     ap.add_argument("--K", type=int, default=30)
+    ap.add_argument("--start", default="random", choices=["random", "mds"])
+    ap.add_argument("--jit", type=float, default=2.0)
     ap.add_argument("--step", type=float, default=3.0)
     ap.add_argument("--T", type=float, default=1.0)
     ap.add_argument("--nsw", type=int, default=1000)
@@ -49,7 +52,11 @@ def main():
     def loc(x):
         return p.solve(LBFGS(maxit=a.maxit, tol=a.tol), x)
 
-    starts = [init(p, "random", rs) for _ in range(a.K)]
+    if a.start == "random":
+        starts = [init(p, "random", rs) for _ in range(a.K)]
+    else:
+        x0 = init(p, "mds", rs)
+        starts = [x0] + [x0 + a.jit * rs.normal(size=x0.size) for _ in range(a.K - 1)]
     ms = multistart(loc, starts)
     bh = basin_hop(loc, starts[0], a.K - 1, a.step, a.T, rs)
     f0 = p.fg(starts[0])[0]
@@ -64,14 +71,15 @@ def main():
     hit = int(np.sum(fs <= 1.01 * ms.f + 1e-9))
     print(f"{tag}: n={len(X)} K={a.K}")
     print(f"local minima: min={fs.min():.4g} median={np.median(fs):.4g} max={fs.max():.4g}; starts reaching best: {hit}/{a.K}")
-    print(f"{'method':12s}{'stress':>12s}{'rmsd':>8s}{'time':>8s}{'evals':>8s}")
+    print(f"{'method':12s}{'stress':>12s}{'rmsd':>8s}{'tm':>7s}{'lddt':>7s}{'time':>8s}{'evals':>8s}")
     rows = [
-        ("multistart", ms.f, err(ms.x, X), ms.hist["t"][-1], ms.hist["ev"][-1]),
-        ("basin-hop", bh.f, err(bh.x, X), bh.hist["t"][-1], bh.hist["ev"][-1]),
-        ("anneal+lbfgs", pol.f, err(pol.x, X), ts_all, a.nsw + pol.nfev),
+        ("multistart", ms.f, ms.x, ms.hist["t"][-1], ms.hist["ev"][-1]),
+        ("basin-hop", bh.f, bh.x, bh.hist["t"][-1], bh.hist["ev"][-1]),
+        ("anneal+lbfgs", pol.f, pol.x, ts_all, a.nsw + pol.nfev),
     ]
-    for r in rows:
-        print(f"{r[0]:12s}{r[1]:12.4g}{r[2]:8.2f}{r[3]:8.1f}{r[4]:8d}")
+    for nm, f, x, t, ev in rows:
+        m = evaluate(x.reshape(-1, 3), X)
+        print(f"{nm:12s}{f:12.4g}{m['rmsd']:8.2f}{m['tm']:7.3f}{m['lddt']:7.3f}{t:8.1f}{ev:8d}")
 
     curves = {
         "multistart": (ms.hist["t"], ms.hist["best"]),

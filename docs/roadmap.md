@@ -7,7 +7,9 @@
   - [x] Newton (exact Hessian, Cholesky with shift), Gauss-Newton (SVD least squares), LM (gain-ratio damping)
   - [x] Validated against scipy least_squares on a synthetic chain
   - [ ] Benchmarks on real proteins, several seeds
-- [ ] P4 Physics: bond length, angle, torsion, steric repulsion terms (needed for contact-only maps)
+- [x] P4 Bounds: flat-bottom distance restraints (bond, virtual angle, excluded volume, binary contact map), handedness check
+  - [ ] Check native-structure violations on real proteins and tune bounds
+  - [ ] Optional: torsion potential
 - [ ] P5 Global: multi-start, simulated annealing, basin hopping
 - [ ] P6 Evaluation: TM-score, GDT, lDDT on several proteins
 - [ ] P7 Dashboard: 3D viewer for exported trajectories, convergence plots, noise sliders

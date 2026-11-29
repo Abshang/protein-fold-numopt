@@ -53,9 +53,11 @@ python scripts/fetch_pdb.py 1UBQ
 python scripts/run_experiment.py data/raw/1UBQ.pdb --scen noise --sigma 1.0 --init mds
 python scripts/run_experiment.py data/raw/1UBQ.pdb --scen full --init random
 python scripts/run_experiment.py data/raw/1UBQ.pdb --scen contact --cut 8
+python scripts/run_experiment.py data/raw/1UBQ.pdb --scen binary --cut 8 --flip 0.02
 ```
 
-Scenarios: `full`, `noise`, `contact`. Inits: `mds`, `random`.
+Scenarios: `full`, `noise`, `contact` (true distances of contacts only), `binary` (only the 0/1 contact map
+plus backbone bounds: bond, virtual angle, excluded volume; `--flip` randomly corrupts contacts). Inits: `mds`, `random`.
 Outputs in `results/`: a convergence plot and one trajectory JSON per optimizer.
 
 ## Status

@@ -19,3 +19,8 @@ def contact_mask(D, cut=8.0, gap=3):
 def random_mask(n, keep, rng):
     M = np.triu(rng.random((n, n)) < keep, 1)
     return M | M.T
+
+
+def flip_contacts(C, p, rng):
+    F = np.triu(rng.random(C.shape) < p, 1)
+    return C ^ (F | F.T)

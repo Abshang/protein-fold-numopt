@@ -3,9 +3,11 @@ from pathlib import Path
 
 import numpy as np
 
-from pfold.data.corrupt import add_noise, contact_mask
+from pfold.data.corrupt import add_noise, contact_mask, flip_contacts
 from pfold.data.pdb import dist_map, load_ca
+from pfold.energy.bounds import binary_bounds, violations
 from pfold.energy.stress import hess, resid, stress
+from pfold.geometry.chirality import hand
 from pfold.geometry.complete import complete_sp
 from pfold.geometry.kabsch import align, rmsd, rmsd_mirror
 from pfold.geometry.mds import classical_mds
@@ -17,31 +19,39 @@ OPTS = {"gd": GD, "cg": CG, "bfgs": BFGS, "lbfgs": LBFGS, "newton": Newton, "gn"
 FLIP = np.array([1.0, 1.0, -1.0])
 
 
-def setup(X, scen, sigma, cut, rng):
+def setup(X, scen, sigma, cut, flip, rng):
     D = dist_map(X)
     full = ~np.eye(len(X), dtype=bool)
     if scen == "full":
-        return D, full
+        return D, full, None
     if scen == "noise":
-        return add_noise(D, sigma, rng), full
-    return D, contact_mask(D, cut, 1)
+        return add_noise(D, sigma, rng), full, None
+    C = contact_mask(D, cut, 1)
+    if scen == "contact":
+        return D, C, None
+    lo, hi, W = binary_bounds(flip_contacts(C, flip, rng), cut)
+    return lo, W, hi
 
 
-def init(Dt, W, mode, rng):
+def init(Dt, W, hi, mode, rng):
     n = len(Dt)
     if mode == "random":
         s = np.sqrt(np.mean(Dt[W] ** 2) / 6.0)
         return rng.normal(size=3 * n) * s
-    S = Dt if W.sum() == n * (n - 1) else complete_sp(Dt, W)
+    if hi is not None:
+        fin = np.isfinite(hi)
+        S = complete_sp(np.where(fin, 0.5 * (Dt + hi), 0.0), fin)
+    else:
+        S = Dt if W.sum() == n * (n - 1) else complete_sp(Dt, W)
     return classical_mds(S).ravel()
 
 
-def solve(opt, Dt, W, x0):
+def solve(opt, Dt, W, hi, x0):
     if opt.kind == "ls":
-        return opt.run(lambda x: resid(x, Dt, W), x0)
+        return opt.run(lambda x: resid(x, Dt, W, hi), x0)
     if opt.kind == "hess":
-        return opt.run(lambda x: stress(x, Dt, W), x0, lambda x: hess(x, Dt, W))
-    return opt.run(lambda x: stress(x, Dt, W), x0)
+        return opt.run(lambda x: stress(x, Dt, W, hi), x0, lambda x: hess(x, Dt, W, hi))
+    return opt.run(lambda x: stress(x, Dt, W, hi), x0)
 
 
 def frames(xs, fin, X):
@@ -53,9 +63,10 @@ def frames(xs, fin, X):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("pdb")
-    ap.add_argument("--scen", default="noise", choices=["full", "noise", "contact"])
+    ap.add_argument("--scen", default="noise", choices=["full", "noise", "contact", "binary"])
     ap.add_argument("--sigma", type=float, default=1.0)
     ap.add_argument("--cut", type=float, default=8.0)
+    ap.add_argument("--flip", type=float, default=0.0)
     ap.add_argument("--init", default="mds", choices=["mds", "random"])
     ap.add_argument("--opts", default="gd,cg,bfgs,lbfgs,newton,gn,lm")
     ap.add_argument("--maxit", type=int, default=2000)
@@ -69,20 +80,23 @@ def main():
     rng = np.random.default_rng(a.seed)
     rng_i = np.random.default_rng(a.seed if a.iseed is None else a.iseed)
     X = load_ca(a.pdb)
-    Dt, W = setup(X, a.scen, a.sigma, a.cut, rng)
-    x0 = init(Dt, W, a.init, rng_i)
+    Dt, W, hi = setup(X, a.scen, a.sigma, a.cut, a.flip, rng)
+    x0 = init(Dt, W, hi, a.init, rng_i)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     tag = f"{Path(a.pdb).stem}_{a.scen}_{a.init}"
 
     print(f"{tag}: n={len(X)} pairs={int(W.sum()) // 2} init rmsd={rmsd_mirror(x0.reshape(-1, 3), X):.2f}")
-    print(f"{'opt':8s}{'stress':>12s}{'gnorm':>12s}{'nit':>7s}{'nfev':>8s}{'time':>8s}{'rmsd':>8s}  status")
+    if hi is not None:
+        print(f"native: violations={violations(X, Dt, hi, W, 0.1)} stress={stress(X.ravel(), Dt, W, hi)[0]:.4g}")
+    print(f"native hand={'+' if hand(X) > 0 else '-'}")
+    print(f"{'opt':8s}{'stress':>12s}{'gnorm':>12s}{'nit':>7s}{'nfev':>8s}{'time':>8s}{'rmsd':>8s}  hand  status")
     res = {}
     for nm in a.opts.split(","):
-        r = solve(OPTS[nm](maxit=a.maxit, tol=a.tol, snap=a.snap), Dt, W, x0)
+        r = solve(OPTS[nm](maxit=a.maxit, tol=a.tol, snap=a.snap), Dt, W, hi, x0)
         res[nm] = r
         e = rmsd_mirror(r.x.reshape(-1, 3), X)
-        print(f"{nm:8s}{r.f:12.4g}{r.gn:12.3g}{r.nit:7d}{r.nfev:8d}{r.hist['t'][-1]:8.2f}{e:8.2f}  {r.status}")
+        print(f"{nm:8s}{r.f:12.4g}{r.gn:12.3g}{r.nit:7d}{r.nfev:8d}{r.hist['t'][-1]:8.2f}{e:8.2f}  {'+' if hand(r.x.reshape(-1, 3)) > 0 else '-':>4s}  {r.status}")
         fr = frames(r.hist["xs"] + [r.x], r.x, X)
         export_traj(out / f"{tag}_{nm}.json", fr, r.hist["f"], X)
     convergence(res, out / f"{tag}.png")
